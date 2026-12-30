@@ -105,6 +105,7 @@ create index if not exists idx_profiles_org
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -286,13 +287,19 @@ set search_path = public
 as $$
 declare
   v_gap public.gaps%rowtype;
+  v_actor public.profiles%rowtype;
   v_next_gap jsonb;
   v_new_expiry timestamptz;
   v_safe_hours integer;
 begin
-  -- Verify caller identity when invoked via authenticated session
-  if auth.uid() is not null and auth.uid() <> p_actor_id then
-    return jsonb_build_object('ok', false, 'code', 403, 'message', 'Actor mismatch');
+  -- Verify caller identity and organization membership
+  if auth.uid() is null or auth.uid() <> p_actor_id then
+    return jsonb_build_object('ok', false, 'code', 403, 'message', 'Authentication required');
+  end if;
+
+  select * into v_actor from public.profiles where id = auth.uid();
+  if not found or (v_actor.role <> 'admin' and v_actor.org_id is distinct from p_org_id) then
+    return jsonb_build_object('ok', false, 'code', 403, 'message', 'Organization mismatch');
   end if;
 
   v_safe_hours := greatest(1, least(coalesce(p_lease_hours, 6), 48));
@@ -402,8 +409,8 @@ declare
   v_actor public.profiles%rowtype;
   v_pledge_count integer;
 begin
-  if auth.uid() is not null and auth.uid() <> p_actor_id then
-    return jsonb_build_object('ok', false, 'code', 403, 'message', 'Actor mismatch');
+  if auth.uid() is null or auth.uid() <> p_actor_id then
+    return jsonb_build_object('ok', false, 'code', 403, 'message', 'Authentication required');
   end if;
 
   select * into v_actor from public.profiles where id = p_actor_id;
@@ -457,8 +464,25 @@ begin
 end;
 $$;
 
+-- Revoke default PUBLIC/anon execute on SECURITY DEFINER functions (defense in depth)
+revoke all on function public.current_user_role() from public, anon;
+revoke all on function public.current_user_org_id() from public, anon;
+revoke all on function public.claim_gap_lease(uuid, uuid, uuid, integer) from public, anon;
+revoke all on function public.release_gap_lease(uuid, uuid, text) from public, anon;
+
+grant execute on function public.current_user_role() to authenticated;
+grant execute on function public.current_user_org_id() to authenticated;
 grant execute on function public.claim_gap_lease(uuid, uuid, uuid, integer) to authenticated;
 grant execute on function public.release_gap_lease(uuid, uuid, text) to authenticated;
+
+-- Explicit table grants for authenticated Data API access (RLS policies enforce row-level rules)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.organizations to authenticated;
+grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.scenarios to authenticated;
+grant select, insert, update, delete on public.gaps to authenticated;
+grant select, insert, update on public.coalition_pledges to authenticated;
+grant select, insert on public.handoff_logs to authenticated;
 
 -- Enable Supabase Realtime for live Zone Coverage Matrix updates
 do $$
