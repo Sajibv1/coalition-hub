@@ -1,14 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Copy, KeyRound, LogIn } from "lucide-react";
+import { AlertCircle, Check, Copy, KeyRound, Loader2, LogIn } from "lucide-react";
+import { useLocale } from "@/components/locale-provider";
+import { RoleBadge, SectorBadge } from "@/components/status-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { RoleBadge, SectorBadge } from "@/components/status-badges";
 import { DEMO_ACCOUNTS, type DemoAccount } from "@/lib/demo-credentials";
+import { localizeDemoAccount } from "@/lib/i18n/formatters";
+import { sanitizeNextPath } from "@/lib/security/redirect";
 import { createClient } from "@/lib/supabase/client";
 
 interface LoginFormProps {
@@ -17,17 +25,14 @@ interface LoginFormProps {
 }
 
 export function LoginForm({ nextPath, supabaseReady }: LoginFormProps) {
-  const router = useRouter();
+  const { locale, messages: t } = useLocale();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = React.useState<string | null>(null);
 
-  const safeNext =
-    nextPath.startsWith("/") && !nextPath.startsWith("//")
-      ? nextPath
-      : "/dashboard";
+  const safeNext = sanitizeNextPath(nextPath);
 
   async function signIn(targetEmail: string, targetPassword: string) {
     setError(null);
@@ -44,11 +49,13 @@ export function LoginForm({ nextPath, supabaseReady }: LoginFormProps) {
         return;
       }
 
-      router.push(safeNext);
-      router.refresh();
+      // Full navigation guarantees RootLayout, Navbar, and Server Components read the new SSR auth cookies immediately.
+      window.location.assign(safeNext);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to sign in. Check Supabase configuration."
+        err instanceof Error
+          ? err.message
+          : "Failed to sign in. Check Supabase configuration."
       );
     } finally {
       setLoading(false);
@@ -77,27 +84,28 @@ export function LoginForm({ nextPath, supabaseReady }: LoginFormProps) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="grid gap-5 lg:grid-cols-12">
       {/* Sign-in form */}
-      <Card className="lg:col-span-5">
-        <CardHeader>
+      <Card className="h-fit lg:col-span-5">
+        <CardHeader className="border-b border-border pb-4">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-primary" />
-            <CardTitle className="text-xl">Sign in to CoalitionHub</CardTitle>
+            <span className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/15 bg-primary-soft text-primary">
+              <KeyRound className="h-4 w-4" strokeWidth={1.75} />
+            </span>
+            <CardTitle className="text-xl">{t.login.cardTitle}</CardTitle>
           </div>
-          <CardDescription>
-            Use any pre-created RBAC demo account on the right — zero sign-up or
-            email confirmation required.
-          </CardDescription>
+          <CardDescription>{t.login.cardDesc}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           {!supabaseReady && (
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-warn-border bg-warn-bg p-3 text-xs text-warn">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 Supabase environment variables are not configured yet. Set{" "}
                 <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-                <code className="font-mono">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>{" "}
+                <code className="font-mono">
+                  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+                </code>{" "}
                 in <code className="font-mono">.env.local</code>, then run{" "}
                 <code className="font-mono">npm run seed</code>.
               </div>
@@ -106,8 +114,11 @@ export function LoginForm({ nextPath, supabaseReady }: LoginFormProps) {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="email" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Email Address
+              <label
+                htmlFor="email"
+                className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground"
+              >
+                {t.login.emailLabel}
               </label>
               <Input
                 id="email"
@@ -121,8 +132,11 @@ export function LoginForm({ nextPath, supabaseReady }: LoginFormProps) {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Password
+              <label
+                htmlFor="password"
+                className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground"
+              >
+                {t.login.passwordLabel}
               </label>
               <Input
                 id="password"
@@ -138,16 +152,24 @@ export function LoginForm({ nextPath, supabaseReady }: LoginFormProps) {
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+                className="flex items-start gap-2 rounded-lg border border-crit-border bg-crit-bg p-3 text-xs text-crit"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={loading || !supabaseReady}>
-              <LogIn className="h-4 w-4" />
-              {loading ? "Authenticating..." : "Sign In"}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={loading || !supabaseReady}
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <LogIn className="h-4 w-4" />
+              )}
+              {loading ? t.login.authenticating : t.login.signInBtn}
             </Button>
           </form>
         </CardContent>
@@ -155,81 +177,84 @@ export function LoginForm({ nextPath, supabaseReady }: LoginFormProps) {
 
       {/* Pre-created RBAC Demo Credentials */}
       <Card className="lg:col-span-7">
-        <CardHeader>
+        <CardHeader className="border-b border-border pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-lg">Pre-Created RBAC Demo Accounts</CardTitle>
-            <Badge variant="warning">Synthetic Accounts Only</Badge>
+            <CardTitle className="text-lg">{t.login.demoTitle}</CardTitle>
+            <Badge variant="warning">{t.login.demoBadge}</Badge>
           </div>
-          <CardDescription>
-            Click <strong>Fill</strong> to populate the form or{" "}
-            <strong>Sign In Now</strong> to switch roles immediately. Open two
-            browser profiles as <em>NGO Partner</em> and{" "}
-            <em>Corporate CSR Partner</em> to test simultaneous 409 claim conflicts.
-          </CardDescription>
+          <CardDescription>{t.login.demoDesc}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
-          {DEMO_ACCOUNTS.map((account) => (
-            <div
-              key={account.email}
-              className="flex flex-col justify-between rounded-lg border border-border bg-muted/40 p-3.5"
-            >
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-sm font-semibold text-foreground">
-                    {account.label}
-                  </span>
-                  <RoleBadge role={account.role} />
+        <CardContent className="grid gap-3 pt-5 sm:grid-cols-2">
+          {DEMO_ACCOUNTS.map((account) => {
+            const localized = localizeDemoAccount(account, locale);
+            return (
+              <div
+                key={account.email}
+                className="flex flex-col justify-between rounded-lg border border-border bg-muted/30 p-3.5"
+              >
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-sm font-semibold text-foreground">
+                      {localized.label}
+                    </span>
+                    <RoleBadge role={account.role} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <SectorBadge sector={account.sector} />
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      {localized.orgName}
+                    </span>
+                  </div>
+                  <p
+                    className="truncate text-xs text-muted-foreground"
+                    title={localized.permissionsSummary}
+                  >
+                    {localized.permissionsSummary}
+                  </p>
+                  <div className="rounded-md border border-border bg-card px-2.5 py-2 font-mono text-[11px] text-foreground">
+                    <div className="truncate">{account.email}</div>
+                    <div className="mt-0.5 text-muted-foreground">
+                      {account.password}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <SectorBadge sector={account.sector} />
-                  <span className="text-[11px] text-muted-foreground">
-                    {account.orgName}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {account.permissionsSummary}
-                </p>
-                <div className="rounded bg-card px-2.5 py-1.5 font-mono text-[11px] text-foreground border border-border">
-                  <div>{account.email}</div>
-                  <div className="text-muted-foreground">{account.password}</div>
-                </div>
-              </div>
 
-              <div className="mt-3 flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="flex-1"
-                  disabled={loading || !supabaseReady}
-                  onClick={() => signIn(account.email, account.password)}
-                >
-                  Sign In Now
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleFillDemo(account)}
-                >
-                  Fill
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  aria-label={`Copy ${account.label} credentials`}
-                  onClick={() => handleCopy(account)}
-                >
-                  {copiedEmail === account.email ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                </Button>
+                <div className="mt-3 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="flex-1"
+                    disabled={loading || !supabaseReady}
+                    onClick={() => signIn(account.email, account.password)}
+                  >
+                    {t.login.demoSignIn}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleFillDemo(account)}
+                  >
+                    {t.login.demoFill}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    aria-label={`Copy ${localized.label} credentials`}
+                    onClick={() => handleCopy(account)}
+                  >
+                    {copiedEmail === account.email ? (
+                      <Check className="h-3.5 w-3.5 text-ok" strokeWidth={2} />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </CardContent>
       </Card>
     </div>

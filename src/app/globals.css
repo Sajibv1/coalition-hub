@@ -3,6 +3,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * CoalitionHub: District Operations Board
+ * Civic Slate & Deep Teal palette.
+ * Semantic status colours stay distinct from the primary teal action accent.
+ */
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
@@ -10,42 +15,102 @@
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
+
   --primary: #0f766e;
-  --primary-foreground: #f8fafc;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e6f7f5;
   --secondary: #e2e8f0;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --accent: #e0f2fe;
-  --accent-foreground: #0369a1;
+  --muted-foreground: #64748b;
+  --accent: #e6f7f5;
+  --accent-foreground: #0f766e;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #cbd5e1;
   --ring: #0f766e;
-  --radius: 0.625rem;
+
+  /* Ink bands: masthead, board preview, closing CTA */
+  --ink: #0b131e;
+  --ink-foreground: #f8fafc;
+  --ink-muted: #94a3b8;
+  --ink-border: #1e293b;
+  --ink-raised: #131e2e;
+  --on-ink-accent: #2dd4bf;
+
+  /* Semantic status roles */
+  --ok: #059669;
+  --ok-bg: #ecfdf5;
+  --ok-border: #a7f3d0;
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-border: #fde68a;
+  --crit: #dc2626;
+  --crit-bg: #fef2f2;
+  --crit-border: #fecaca;
+  --info: #0284c7;
+  --info-bg: #f0f9ff;
+  --info-border: #bae6fd;
+  --coal: #4f46e5;
+  --coal-bg: #eef2ff;
+  --coal-border: #c7d2fe;
+  --transit: #7c3aed;
+  --transit-bg: #f5f3ff;
+  --transit-border: #ddd6fe;
+
+  /* Radii: tags 4 · controls 6 · inner panels 8 · panels 12 */
+  --radius: 0.5rem;
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f8fafc;
-  --card: #0f172a;
-  --card-foreground: #f8fafc;
-  --popover: #0f172a;
-  --popover-foreground: #f8fafc;
-  --primary: #14b8a6;
+  --background: #090e14;
+  --foreground: #f1f5f9;
+  --card: #111822;
+  --card-foreground: #f1f5f9;
+  --popover: #111822;
+  --popover-foreground: #f1f5f9;
+
+  --primary: #2dd4bf;
   --primary-foreground: #042f2e;
+  --primary-soft: #0d2c2b;
   --secondary: #1e293b;
   --secondary-foreground: #f1f5f9;
-  --muted: #1e293b;
+  --muted: #17212e;
   --muted-foreground: #94a3b8;
-  --accent: #0c4a6e;
-  --accent-foreground: #bae6fd;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
+  --accent: #0d2c2b;
+  --accent-foreground: #5eead4;
+  --destructive: #f87171;
+  --destructive-foreground: #2e1010;
   --border: #1e293b;
-  --input: #334155;
-  --ring: #14b8a6;
+  --input: #2b3a4f;
+  --ring: #2dd4bf;
+
+  --ink: #05090e;
+  --ink-foreground: #f8fafc;
+  --ink-muted: #94a3b8;
+  --ink-border: #1a2535;
+  --ink-raised: #0e1621;
+  --on-ink-accent: #2dd4bf;
+
+  --ok: #34d399;
+  --ok-bg: #06291e;
+  --ok-border: #115e45;
+  --warn: #fbbf24;
+  --warn-bg: #2c1d06;
+  --warn-border: #68440c;
+  --crit: #f87171;
+  --crit-bg: #2e1010;
+  --crit-border: #712020;
+  --info: #38bdf8;
+  --info-bg: #082538;
+  --info-border: #154f73;
+  --coal: #818cf8;
+  --coal-bg: #191c42;
+  --coal-border: #393e8a;
+  --transit: #a78bfa;
+  --transit-bg: #22163b;
+  --transit-border: #4e347f;
 }
 
 @theme inline {
@@ -57,6 +122,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -68,6 +134,33 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-border: var(--ink-border);
+  --color-ink-raised: var(--ink-raised);
+  --color-on-ink-accent: var(--on-ink-accent);
+
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-border: var(--ok-border);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-border: var(--warn-border);
+  --color-crit: var(--crit);
+  --color-crit-bg: var(--crit-bg);
+  --color-crit-border: var(--crit-border);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-info-border: var(--info-border);
+  --color-coal: var(--coal);
+  --color-coal-bg: var(--coal-bg);
+  --color-coal-border: var(--coal-border);
+  --color-transit: var(--transit);
+  --color-transit-bg: var(--transit-bg);
+  --color-transit-border: var(--transit-border);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -80,9 +173,78 @@
   * {
     border-color: var(--border);
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
   }
+  html[data-locale="bn"] body {
+    font-family: var(--font-bn-google), var(--font-sans-google), ui-sans-serif, system-ui, sans-serif;
+    line-height: 1.62;
+  }
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+  :focus-visible {
+    outline-color: var(--ring);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Leaflet map integration styles */
+.ch-leaflet-container {
+  background-color: var(--muted);
+  font-family: var(--font-sans);
+}
+.dark .ch-leaflet-container .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(75%);
+}
+.ch-leaflet-div-icon {
+  background: transparent;
+  border: none;
+}
+.ch-map-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  opacity: 0.28;
+  animation: ch-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes ch-ping {
+  75%, 100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+.ch-leaflet-container .leaflet-control-attribution {
+  font-size: 9px;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  color: var(--muted-foreground);
+}
+.ch-leaflet-container .leaflet-control-attribution a {
+  color: var(--primary);
+}
+.ch-leaflet-container .leaflet-control-zoom a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.ch-leaflet-container .leaflet-control-zoom a:hover {
+  background: var(--muted);
 }

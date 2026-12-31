@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { SCENARIO_COLUMNS } from "@/lib/supabase/queries";
 import { getAuthenticatedContext, hasRole } from "@/lib/supabase/server";
 
 const createScenarioSchema = z.object({
@@ -42,13 +43,19 @@ export async function POST(request: Request) {
   const { data, error } = await auth.supabase
     .from("scenarios")
     .insert(parsed.data)
-    .select("*")
+    .select(SCENARIO_COLUMNS)
     .single();
 
   if (error) {
+    console.error("[api/admin/scenarios] insert error:", error.message);
     const status = error.code === "23505" ? 409 : 400;
     return NextResponse.json(
-      { error: error.code === "23505" ? "Scenario slug already exists" : error.message },
+      {
+        error:
+          error.code === "23505"
+            ? "Scenario slug already exists"
+            : "Could not create scenario.",
+      },
       { status }
     );
   }

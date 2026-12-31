@@ -63,6 +63,8 @@ export interface HandoffLog {
   actor_org_id: string | null;
   event_type: HandoffEventType;
   metadata: Record<string, unknown>;
+  prev_hash?: string | null;
+  entry_hash?: string | null;
   created_at: string;
   actor?: Pick<Profile, "id" | "full_name" | "role"> | null;
   actor_org?: Pick<Organization, "id" | "name" | "sector"> | null;
@@ -79,7 +81,6 @@ export interface Gap {
   status: GapStatus;
   claimed_by_org_id: string | null;
   lease_expires_at: string | null;
-  handoff_code_hash: string | null;
   handoff_expires_at: string | null;
   created_by: string | null;
   updated_at: string;

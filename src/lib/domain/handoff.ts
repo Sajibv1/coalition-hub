@@ -32,11 +32,16 @@ export function verifyHandoffCode(
     return { valid: false, reason: "No active handoff code has been issued for this gap." };
   }
 
-  if (expiresAt) {
-    const expiry = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
-    if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= now.getTime()) {
-      return { valid: false, reason: "Handoff code has expired. Issue a fresh code." };
-    }
+  if (!expiresAt) {
+    return {
+      valid: false,
+      reason: "Handoff code expiry is missing. Issue a fresh code.",
+    };
+  }
+
+  const expiry = expiresAt instanceof Date ? expiresAt : new Date(expiresAt);
+  if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= now.getTime()) {
+    return { valid: false, reason: "Handoff code has expired. Issue a fresh code." };
   }
 
   const candidateHash = hashHandoffCode(inputCode);

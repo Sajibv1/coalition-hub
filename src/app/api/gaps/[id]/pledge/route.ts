@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isLeaseActive } from "@/lib/domain/lease";
-import { computeGapStatusFromPledges } from "@/lib/domain/state-machine";
-import type { GapStatus, LegType } from "@/lib/domain/types";
+import { PLEDGE_WITH_ORG_SELECT } from "@/lib/supabase/queries";
 import { getAuthenticatedContext, hasRole } from "@/lib/supabase/server";
 
 const uuidSchema = z.string().uuid();
@@ -11,6 +9,15 @@ const pledgeSchema = z.object({
   leg_type: z.enum(["funding_transport", "supplies", "last_mile_delivery"]),
   note: z.string().trim().max(280).optional().default(""),
 });
+
+interface PledgeRpcResult {
+  ok: boolean;
+  code: number;
+  message?: string;
+  pledge_id?: string;
+  gap_status?: string;
+  total_legs_filled?: number;
+}
 
 export async function POST(
   request: Request,
@@ -52,91 +59,52 @@ export async function POST(
     );
   }
 
-  const { data: gap, error: gapError } = await auth.supabase
-    .from("gaps")
-    .select("id, status, claimed_by_org_id, lease_expires_at")
-    .eq("id", gapId)
-    .single();
-
-  if (gapError || !gap) {
-    return NextResponse.json({ error: "Gap not found" }, { status: 404 });
-  }
-
-  if (gap.status === "verified" || gap.status === "in_transit") {
-    return NextResponse.json(
-      { error: "Cannot pledge new legs after a gap is in transit or verified." },
-      { status: 409 }
-    );
-  }
-
-  const { data: pledge, error: insertError } = await auth.supabase
-    .from("coalition_pledges")
-    .insert({
-      gap_id: gapId,
-      org_id: auth.profile.org_id,
-      user_id: auth.userId,
-      leg_type: parsed.data.leg_type,
-      note: parsed.data.note || null,
-      status: "pledged",
-    })
-    .select("*, organization:organizations(id, name, sector)")
-    .single();
-
-  if (insertError) {
-    // PostgreSQL unique constraint violation (23505) on (gap_id, leg_type)
-    if (insertError.code === "23505") {
-      return NextResponse.json(
-        {
-          error:
-            "This coalition leg has already been pledged by an organization. Choose an open leg instead.",
-        },
-        { status: 409 }
-      );
-    }
-    return NextResponse.json(
-      { error: "Failed to record coalition pledge", details: insertError.message },
-      { status: 400 }
-    );
-  }
-
-  const { data: allPledges } = await auth.supabase
-    .from("coalition_pledges")
-    .select("leg_type")
-    .eq("gap_id", gapId);
-
-  const pledgedLegs = (allPledges ?? []).map((p) => p.leg_type as LegType);
-  const nextStatus = computeGapStatusFromPledges(
-    gap.status as GapStatus,
-    pledgedLegs,
-    isLeaseActive(gap.lease_expires_at)
-  );
-
-  if (nextStatus !== gap.status) {
-    await auth.supabase
-      .from("gaps")
-      .update({ status: nextStatus })
-      .eq("id", gapId);
-  }
-
-  await auth.supabase.from("handoff_logs").insert({
-    gap_id: gapId,
-    actor_id: auth.userId,
-    actor_org_id: auth.profile.org_id,
-    event_type: "pledge_added",
-    metadata: {
-      leg_type: parsed.data.leg_type,
-      note: parsed.data.note || undefined,
-      next_status: nextStatus,
-      total_legs_filled: pledgedLegs.length,
-    },
+  const { data, error } = await auth.supabase.rpc("pledge_coalition_leg", {
+    p_gap_id: gapId,
+    p_leg_type: parsed.data.leg_type,
+    p_note: parsed.data.note || null,
   });
+
+  if (error) {
+    console.error("[api/gaps/pledge] RPC error:", error.message);
+    return NextResponse.json(
+      { error: "Failed to record coalition pledge." },
+      { status: 500 }
+    );
+  }
+
+  const result = data as PledgeRpcResult;
+  if (!result?.ok) {
+    const status =
+      result?.code === 400 ||
+      result?.code === 401 ||
+      result?.code === 403 ||
+      result?.code === 404 ||
+      result?.code === 409
+        ? result.code
+        : 400;
+    return NextResponse.json(
+      { error: result?.message ?? "Could not record coalition pledge." },
+      { status }
+    );
+  }
+
+  let pledge = null;
+  if (result.pledge_id) {
+    const { data: pledgeRow } = await auth.supabase
+      .from("coalition_pledges")
+      .select(PLEDGE_WITH_ORG_SELECT)
+      .eq("id", result.pledge_id)
+      .maybeSingle();
+    pledge = pledgeRow ?? null;
+  }
 
   return NextResponse.json(
     {
       ok: true,
       pledge,
-      gap_status: nextStatus,
-      total_legs_filled: pledgedLegs.length,
+      gap_status: result.gap_status,
+      total_legs_filled: result.total_legs_filled,
     },
     { status: 201 }
   );

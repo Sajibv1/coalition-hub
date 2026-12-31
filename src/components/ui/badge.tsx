@@ -3,24 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+  "inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-[11px] font-semibold leading-none transition-colors",
   {
     variants: {
       variant: {
         default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "border-border text-foreground bg-card",
-        destructive:
-          "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300",
-        warning:
-          "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-300",
-        info: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/60 dark:text-sky-300",
-        indigo:
-          "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900/60 dark:bg-indigo-950/60 dark:text-indigo-300",
-        violet:
-          "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/60 dark:text-violet-300",
-        success:
-          "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300",
+        secondary: "border-border bg-secondary text-secondary-foreground",
+        outline: "border-border bg-card text-foreground",
+        destructive: "border-crit-border bg-crit-bg text-crit",
+        warning: "border-warn-border bg-warn-bg text-warn",
+        info: "border-info-border bg-info-bg text-info",
+        indigo: "border-coal-border bg-coal-bg text-coal",
+        violet: "border-transit-border bg-transit-bg text-transit",
+        success: "border-ok-border bg-ok-bg text-ok",
       },
     },
     defaultVariants: {

@@ -9,50 +9,55 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { GapWithRelations } from "@/lib/domain/types";
+import { useLocale } from "@/components/locale-provider";
+import type { GapStatus, GapWithRelations } from "@/lib/domain/types";
+import { formatLocalizedStatusShort } from "@/lib/i18n/formatters";
 
-const STATUS_BARS = [
-  { key: "open", label: "Open", color: "#d97706" },
-  { key: "partially_committed", label: "Partial", color: "#0284c7" },
-  { key: "coalition_ready", label: "Ready", color: "#4f46e5" },
-  { key: "in_transit", label: "Transit", color: "#7c3aed" },
-  { key: "verified", label: "Verified", color: "#059669" },
+const STATUS_BARS: readonly { key: GapStatus; color: string }[] = [
+  { key: "open", color: "var(--warn)" },
+  { key: "partially_committed", color: "var(--info)" },
+  { key: "coalition_ready", color: "var(--coal)" },
+  { key: "in_transit", color: "var(--transit)" },
+  { key: "verified", color: "var(--ok)" },
 ] as const;
 
 export function CoverageChart({ gaps }: { gaps: readonly GapWithRelations[] }) {
+  const { locale } = useLocale();
+
   const data = STATUS_BARS.map((item) => ({
-    name: item.label,
+    name: formatLocalizedStatusShort(item.key, locale),
     count: gaps.filter((g) => g.status === item.key).length,
     color: item.color,
   }));
 
   return (
-    <div className="h-44 w-full">
+    <div className="h-40 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 8, right: 4, left: -28, bottom: 0 }}>
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 11, fill: "currentColor" }}
-            axisLine={false}
+            tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+            axisLine={{ stroke: "var(--border)" }}
             tickLine={false}
           />
           <YAxis
             allowDecimals={false}
-            tick={{ fontSize: 11, fill: "currentColor" }}
+            tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
-            cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
+            cursor={{ fill: "var(--muted)", opacity: 0.5 }}
             contentStyle={{
-              borderRadius: "8px",
+              borderRadius: "6px",
               border: "1px solid var(--border)",
               backgroundColor: "var(--card)",
               color: "var(--card-foreground)",
               fontSize: "12px",
+              boxShadow: "none",
             }}
           />
-          <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={42}>
+          <Bar dataKey="count" radius={[2, 2, 0, 0]} maxBarSize={38}>
             {data.map((entry) => (
               <Cell key={entry.name} fill={entry.color} />
             ))}

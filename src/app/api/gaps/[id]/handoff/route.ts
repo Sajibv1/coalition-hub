@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  generateHandoffCode,
-  hashHandoffCode,
-  verifyHandoffCode,
-} from "@/lib/domain/handoff";
+import { enforceDistributedRateLimit } from "@/lib/security/rate-limit";
 import { getAuthenticatedContext, hasRole } from "@/lib/supabase/server";
 
 const uuidSchema = z.string().uuid();
@@ -21,6 +17,33 @@ const handoffSchema = z.discriminatedUnion("action", [
     custodian_note: z.string().trim().max(200).optional(),
   }),
 ]);
+
+interface HandoffRpcResult {
+  ok: boolean;
+  code: number;
+  message?: string;
+  gap_status?: string;
+  handoff_code?: string;
+  handoff_expires_at?: string;
+  attempts_remaining?: number;
+}
+
+const VERIFY_RATE_LIMIT = 10;
+const VERIFY_RATE_WINDOW_MS = 10 * 60 * 1000;
+
+function mapRpcStatusCode(code: number | undefined, fallback: number): number {
+  if (
+    code === 400 ||
+    code === 401 ||
+    code === 403 ||
+    code === 404 ||
+    code === 409 ||
+    code === 423
+  ) {
+    return code;
+  }
+  return fallback;
+}
 
 export async function POST(
   request: Request,
@@ -55,162 +78,99 @@ export async function POST(
     );
   }
 
-  const { data: gap, error: gapError } = await auth.supabase
-    .from("gaps")
-    .select(
-      "id, status, claimed_by_org_id, handoff_code_hash, handoff_expires_at"
-    )
-    .eq("id", gapId)
-    .single();
-
-  if (gapError || !gap) {
-    return NextResponse.json({ error: "Gap not found" }, { status: 404 });
-  }
-
   if (parsed.data.action === "issue") {
-    const canIssue =
-      hasRole(auth.profile, ["admin", "coordinator"]) ||
-      (auth.profile.org_id && gap.claimed_by_org_id === auth.profile.org_id);
+    // Code is generated (CSPRNG) and SHA-256 hashed inside PostgreSQL (`app_private.gap_handoff_secrets`)
+    const { data, error } = await auth.supabase.rpc("issue_handoff_code", {
+      p_gap_id: gapId,
+      p_expires_hours: parsed.data.expires_hours,
+      p_custodian_note: parsed.data.custodian_note || null,
+    });
 
-    if (!canIssue) {
+    if (error) {
+      console.error("[api/gaps/handoff:issue] RPC error:", error.message);
       return NextResponse.json(
-        {
-          error:
-            "Only coordinators, admins, or the lease-holding organization can issue a dispatch handoff code.",
-        },
-        { status: 403 }
-      );
-    }
-
-    if (gap.status === "verified") {
-      return NextResponse.json(
-        { error: "Gap is already verified." },
-        { status: 409 }
-      );
-    }
-
-    if (gap.status === "open") {
-      return NextResponse.json(
-        {
-          error:
-            "Claim a lease or pledge at least one coalition leg before dispatching a handoff code.",
-        },
-        { status: 409 }
-      );
-    }
-
-    const code = generateHandoffCode();
-    const codeHash = hashHandoffCode(code);
-    const expiresAt = new Date(
-      Date.now() + parsed.data.expires_hours * 60 * 60 * 1000
-    ).toISOString();
-
-    const { error: updateErr } = await auth.supabase
-      .from("gaps")
-      .update({
-        status: "in_transit",
-        handoff_code_hash: codeHash,
-        handoff_expires_at: expiresAt,
-      })
-      .eq("id", gapId);
-
-    if (updateErr) {
-      return NextResponse.json(
-        { error: "Could not issue handoff code", details: updateErr.message },
+        { error: "Could not issue handoff code." },
         { status: 500 }
       );
     }
 
-    await auth.supabase
-      .from("coalition_pledges")
-      .update({ status: "dispatched" })
-      .eq("gap_id", gapId)
-      .eq("status", "pledged");
-
-    await auth.supabase.from("handoff_logs").insert({
-      gap_id: gapId,
-      actor_id: auth.userId,
-      actor_org_id: auth.profile.org_id,
-      event_type: "handoff_code_issued",
-      metadata: {
-        expires_at: expiresAt,
-        expires_hours: parsed.data.expires_hours,
-        custodian_chain: "Warehouse -> Transporter -> Local Coordinator",
-        note: parsed.data.custodian_note || undefined,
-      },
-    });
+    const result = data as HandoffRpcResult;
+    if (!result?.ok || !result.handoff_code) {
+      return NextResponse.json(
+        { error: result?.message ?? "Could not issue handoff code." },
+        { status: mapRpcStatusCode(result?.code, 400) }
+      );
+    }
 
     return NextResponse.json(
       {
         ok: true,
-        handoff_code: code,
-        handoff_expires_at: expiresAt,
-        gap_status: "in_transit",
+        handoff_code: result.handoff_code,
+        handoff_expires_at: result.handoff_expires_at,
+        gap_status: result.gap_status ?? "in_transit",
       },
       { status: 200 }
     );
   }
 
   // action === "verify"
-  if (gap.status === "verified") {
-    return NextResponse.json(
-      { error: "This handoff has already been verified." },
-      { status: 409 }
-    );
-  }
-
-  const check = verifyHandoffCode(
-    parsed.data.code,
-    gap.handoff_code_hash,
-    gap.handoff_expires_at
+  const rate = await enforceDistributedRateLimit(
+    auth.supabase,
+    "handoff-verify",
+    `handoff-verify:${auth.userId}:${gapId}`,
+    VERIFY_RATE_LIMIT,
+    VERIFY_RATE_WINDOW_MS
   );
-
-  if (!check.valid) {
+  if (!rate.allowed) {
     return NextResponse.json(
-      { ok: false, error: check.reason ?? "Invalid verification code." },
-      { status: 400 }
+      {
+        ok: false,
+        error: `Too many verification attempts. Try again in ${rate.retryAfterSeconds}s.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      }
     );
   }
 
-  const { error: verifyErr } = await auth.supabase
-    .from("gaps")
-    .update({
-      status: "verified",
-      handoff_code_hash: null,
-      handoff_expires_at: null,
-      lease_expires_at: null,
-    })
-    .eq("id", gapId);
+  // Hash never leaves PostgreSQL: verify_handoff_code hashes plaintext p_code in SQL
+  // against app_private.gap_handoff_secrets and locks the code after 5 failed attempts.
+  const { data, error } = await auth.supabase.rpc("verify_handoff_code", {
+    p_gap_id: gapId,
+    p_code: parsed.data.code,
+    p_custodian_note: parsed.data.custodian_note || null,
+  });
 
-  if (verifyErr) {
+  if (error) {
+    console.error("[api/gaps/handoff:verify] RPC error:", error.message);
     return NextResponse.json(
-      { error: "Failed to verify handoff", details: verifyErr.message },
+      { error: "Failed to verify handoff." },
       { status: 500 }
     );
   }
 
-  await auth.supabase
-    .from("coalition_pledges")
-    .update({ status: "confirmed" })
-    .eq("gap_id", gapId);
-
-  await auth.supabase.from("handoff_logs").insert({
-    gap_id: gapId,
-    actor_id: auth.userId,
-    actor_org_id: auth.profile.org_id,
-    event_type: "handoff_verified",
-    metadata: {
-      verified_by_role: auth.profile.role,
-      custodian_chain: "Warehouse -> Transporter -> Local Coordinator",
-      note: parsed.data.custodian_note || undefined,
-    },
-  });
+  const result = data as HandoffRpcResult;
+  if (!result?.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: result?.message ?? "Failed to verify handoff.",
+        ...(typeof result?.attempts_remaining === "number"
+          ? { attempts_remaining: result.attempts_remaining }
+          : {}),
+      },
+      { status: mapRpcStatusCode(result?.code, 400) }
+    );
+  }
 
   return NextResponse.json(
     {
       ok: true,
-      gap_status: "verified",
-      message: "Physical handoff verified and recorded in append-only audit log.",
+      gap_status: result.gap_status ?? "verified",
+      message:
+        result.message ??
+        "Physical handoff verified and recorded in append-only audit log.",
     },
     { status: 200 }
   );

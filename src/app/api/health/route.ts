@@ -6,7 +6,7 @@ export async function GET() {
     {
       status: "ok",
       service: "coalition-hub",
-      sdg: "UN SDG 17 — Target 17.17",
+      sdg: "UN SDG 17: Target 17.17",
       region: process.env.VERCEL_REGION ?? "local",
       supabase_configured: isSupabaseConfigured(),
       timestamp: new Date().toISOString(),

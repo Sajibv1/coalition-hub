@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { DashboardClient } from "@/components/dashboard-client";
 import type { GapWithRelations, Scenario } from "@/lib/domain/types";
+import {
+  GAP_WITH_RELATIONS_SELECT,
+  SCENARIO_COLUMNS,
+} from "@/lib/supabase/queries";
 import { getAuthenticatedContext } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +12,12 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scenario?: string }>;
+  searchParams: Promise<{
+    scenario?: string;
+    status?: string;
+    race?: string;
+    ai?: string;
+  }>;
 }) {
   const auth = await getAuthenticatedContext();
   if (!auth) {
@@ -20,21 +29,11 @@ export default async function DashboardPage({
   const [{ data: scenariosData }, { data: gapsData }] = await Promise.all([
     auth.supabase
       .from("scenarios")
-      .select("*")
+      .select(SCENARIO_COLUMNS)
       .order("created_at", { ascending: true }),
     auth.supabase
       .from("gaps")
-      .select(
-        `
-        *,
-        scenario:scenarios(id, slug, title, is_synthetic),
-        claimed_by_org:organizations!gaps_claimed_by_org_id_fkey(id, name, sector),
-        coalition_pledges(
-          id, gap_id, org_id, user_id, leg_type, note, status, created_at,
-          organization:organizations(id, name, sector)
-        )
-        `
-      )
+      .select(GAP_WITH_RELATIONS_SELECT)
       .order("created_at", { ascending: true }),
   ]);
 
@@ -53,6 +52,9 @@ export default async function DashboardPage({
       scenarios={scenarios}
       initialGaps={gaps}
       initialScenarioSlug={initialScenarioSlug}
+      initialStatusFilter={params.status ?? "all"}
+      initialShowRaceSim={params.race === "1"}
+      initialShowAiBrief={params.ai === "1"}
     />
   );
 }

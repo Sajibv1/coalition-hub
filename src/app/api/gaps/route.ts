@@ -1,12 +1,25 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { GAP_CATEGORIES } from "@/lib/domain/categories";
+import {
+  DEFAULT_GAP_PAGE_SIZE,
+  GAP_COLUMNS,
+  GAP_WITH_RELATIONS_SELECT,
+  MAX_GAP_PAGE_SIZE,
+} from "@/lib/supabase/queries";
 import { getAuthenticatedContext, hasRole } from "@/lib/supabase/server";
 
 const createGapSchema = z.object({
   scenario_id: z.string().uuid(),
   zone_code: z.string().trim().min(2).max(32),
   zone_name: z.string().trim().min(2).max(120),
-  category: z.string().trim().min(2).max(64),
+  category: z.preprocess(
+    (val) =>
+      typeof val === "string"
+        ? val.trim().toLowerCase().replace(/[\s-]+/g, "_")
+        : val,
+    z.enum(GAP_CATEGORIES)
+  ),
   quantity_needed: z.coerce.number().int().min(1).max(1_000_000),
   priority: z.enum(["critical", "high", "medium"]).default("high"),
 });
@@ -19,6 +32,13 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const scenarioSlug = searchParams.get("scenario");
+  const statusFilter = searchParams.get("status");
+  const rawLimit = Number.parseInt(searchParams.get("limit") ?? "", 10);
+  const rawOffset = Number.parseInt(searchParams.get("offset") ?? "", 10);
+  const limit = Number.isFinite(rawLimit)
+    ? Math.max(1, Math.min(rawLimit, MAX_GAP_PAGE_SIZE))
+    : DEFAULT_GAP_PAGE_SIZE;
+  const offset = Number.isFinite(rawOffset) ? Math.max(0, rawOffset) : 0;
 
   let scenarioIdFilter: string | null = null;
   if (scenarioSlug) {
@@ -28,39 +48,63 @@ export async function GET(request: Request) {
       .eq("slug", scenarioSlug)
       .maybeSingle();
     if (!scenario) {
-      return NextResponse.json({ gaps: [] }, { status: 200 });
+      return NextResponse.json(
+        {
+          gaps: [],
+          pagination: { limit, offset, total: 0, has_more: false },
+        },
+        { status: 200 }
+      );
     }
     scenarioIdFilter = scenario.id;
   }
 
   let query = auth.supabase
     .from("gaps")
-    .select(
-      `
-      *,
-      scenario:scenarios(id, slug, title, is_synthetic),
-      claimed_by_org:organizations!gaps_claimed_by_org_id_fkey(id, name, sector),
-      coalition_pledges(
-        id, gap_id, org_id, user_id, leg_type, note, status, created_at,
-        organization:organizations(id, name, sector)
-      )
-      `
-    )
-    .order("created_at", { ascending: true });
+    .select(GAP_WITH_RELATIONS_SELECT, { count: "exact" })
+    .order("created_at", { ascending: true })
+    .range(offset, offset + limit - 1);
 
   if (scenarioIdFilter) {
     query = query.eq("scenario_id", scenarioIdFilter);
   }
+  if (
+    statusFilter &&
+    [
+      "open",
+      "partially_committed",
+      "coalition_ready",
+      "in_transit",
+      "verified",
+    ].includes(statusFilter)
+  ) {
+    query = query.eq("status", statusFilter);
+  }
 
-  const { data, error } = await query;
+  const { data, count, error } = await query;
   if (error) {
+    console.error("[api/gaps:GET] query error:", error.message);
     return NextResponse.json(
-      { error: "Failed to load gaps", details: error.message },
+      { error: "Failed to load gaps." },
       { status: 500 }
     );
   }
 
-  return NextResponse.json({ gaps: data ?? [] }, { status: 200 });
+  const gaps = data ?? [];
+  const total = typeof count === "number" ? count : gaps.length;
+
+  return NextResponse.json(
+    {
+      gaps,
+      pagination: {
+        limit,
+        offset,
+        total,
+        has_more: offset + gaps.length < total,
+      },
+    },
+    { status: 200 }
+  );
 }
 
 export async function POST(request: Request) {
@@ -91,44 +135,28 @@ export async function POST(request: Request) {
     );
   }
 
-  const normalizedCategory = parsed.data.category
-    .toLowerCase()
-    .replace(/\s+/g, "_");
-
   const { data: gap, error: insertError } = await auth.supabase
     .from("gaps")
     .insert({
       scenario_id: parsed.data.scenario_id,
       zone_code: parsed.data.zone_code.toUpperCase(),
       zone_name: parsed.data.zone_name,
-      category: normalizedCategory,
+      category: parsed.data.category,
       quantity_needed: parsed.data.quantity_needed,
       priority: parsed.data.priority,
       status: "open",
       created_by: auth.userId,
     })
-    .select("*")
+    .select(GAP_COLUMNS)
     .single();
 
   if (insertError || !gap) {
+    console.error("[api/gaps:POST] insert error:", insertError?.message);
     return NextResponse.json(
-      { error: "Could not create gap", details: insertError?.message },
+      { error: "Could not create regional gap." },
       { status: 400 }
     );
   }
-
-  await auth.supabase.from("handoff_logs").insert({
-    gap_id: gap.id,
-    actor_id: auth.userId,
-    actor_org_id: auth.profile.org_id,
-    event_type: "gap_created",
-    metadata: {
-      zone_code: gap.zone_code,
-      category: gap.category,
-      quantity_needed: gap.quantity_needed,
-      priority: gap.priority,
-    },
-  });
 
   return NextResponse.json({ ok: true, gap }, { status: 201 });
 }

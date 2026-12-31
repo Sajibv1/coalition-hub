@@ -5,6 +5,7 @@ import {
   buildFourWRows,
 } from "@/lib/domain/export-4w";
 import type { GapWithRelations } from "@/lib/domain/types";
+import { GAP_WITH_RELATIONS_SELECT } from "@/lib/supabase/queries";
 import { getAuthenticatedContext } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -43,17 +44,7 @@ export async function GET(request: Request) {
 
   let query = auth.supabase
     .from("gaps")
-    .select(
-      `
-      *,
-      scenario:scenarios(id, slug, title, is_synthetic),
-      claimed_by_org:organizations!gaps_claimed_by_org_id_fkey(id, name, sector),
-      coalition_pledges(
-        id, gap_id, org_id, user_id, leg_type, note, status, created_at,
-        organization:organizations(id, name, sector)
-      )
-      `
-    )
+    .select(GAP_WITH_RELATIONS_SELECT)
     .order("zone_code", { ascending: true });
 
   if (scenarioIdFilter) {
@@ -62,8 +53,9 @@ export async function GET(request: Request) {
 
   const { data, error } = await query;
   if (error) {
+    console.error("[api/export/4w] query error:", error.message);
     return NextResponse.json(
-      { error: "Failed to build 4W export", details: error.message },
+      { error: "Failed to build 4W export." },
       { status: 500 }
     );
   }

@@ -80,8 +80,9 @@ export async function POST(
   });
 
   if (error) {
+    console.error("[api/gaps/claim:POST] RPC error:", error.message);
     return NextResponse.json(
-      { error: "Failed to execute claim lease RPC", details: error.message },
+      { error: "Failed to execute claim lease." },
       { status: 500 }
     );
   }
@@ -134,8 +135,9 @@ export async function DELETE(
   });
 
   if (error) {
+    console.error("[api/gaps/claim:DELETE] RPC error:", error.message);
     return NextResponse.json(
-      { error: "Failed to release lease", details: error.message },
+      { error: "Failed to release lease." },
       { status: 500 }
     );
   }

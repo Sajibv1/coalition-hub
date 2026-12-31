@@ -12,10 +12,10 @@ import {
   ShieldCheck,
   Unlock,
 } from "lucide-react";
-import {
-  GapStatusBadge,
-  SectorBadge,
-} from "@/components/status-badges";
+import { AuditIntegritySeal } from "@/components/audit-integrity-seal";
+import { useLocale } from "@/components/locale-provider";
+import { RaceSimulator } from "@/components/race-simulator";
+import { GapStatusBadge, SectorBadge } from "@/components/status-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +26,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
-import { formatLeaseCountdown, isLeaseExpired } from "@/lib/domain/lease";
+import { markChecklistStep } from "@/lib/demo-checklist";
+import { isLeaseExpired } from "@/lib/domain/lease";
 import type {
   GapWithRelations,
   HandoffLog,
@@ -34,7 +35,16 @@ import type {
   Scenario,
   Sector,
 } from "@/lib/domain/types";
-import { formatCategory, formatTimestamp } from "@/lib/utils";
+import {
+  formatLocaleNumber,
+  formatLocalizedCategory,
+  formatLocalizedEventType,
+  formatLocalizedLeaseCountdown,
+  formatLocalizedSector,
+  formatLocalizedTimestamp,
+  localizeOrgName,
+  localizeScenario,
+} from "@/lib/i18n/formatters";
 
 interface AdminConsoleClientProps {
   organizations: Organization[];
@@ -57,6 +67,7 @@ export function AdminConsoleClient({
   metrics,
 }: AdminConsoleClientProps) {
   const router = useRouter();
+  const { locale, messages: t } = useLocale();
   const [releasingId, setReleasingId] = React.useState<string | null>(null);
   const [orgName, setOrgName] = React.useState("");
   const [orgSector, setOrgSector] = React.useState<Sector>("civil_society");
@@ -84,7 +95,11 @@ export function AdminConsoleClient({
         setError(json.error ?? "Failed to release lease.");
         return;
       }
-      setFeedback("Lease released and logged to append-only audit trail.");
+      setFeedback(
+        locale === "bn"
+          ? "দায়িত্ব লক অবমুক্ত হয়েছে এবং অডিট লগে সংরক্ষিত হয়েছে।"
+          : "Lease released and logged to append-only audit trail."
+      );
       router.refresh();
     } finally {
       setReleasingId(null);
@@ -108,7 +123,9 @@ export function AdminConsoleClient({
         return;
       }
       setOrgName("");
-      setFeedback("Organization registered.");
+      setFeedback(
+        locale === "bn" ? "নতুন সংস্থা নিবন্ধিত হয়েছে।" : "Organization registered."
+      );
       router.refresh();
     } finally {
       setSavingOrg(false);
@@ -139,7 +156,11 @@ export function AdminConsoleClient({
       setScSlug("");
       setScTitle("");
       setScDesc("");
-      setFeedback("New synthetic scenario preset created.");
+      setFeedback(
+        locale === "bn"
+          ? "নতুন ডেমো দৃশ্যপট সফলভাবে যুক্ত হয়েছে।"
+          : "New synthetic scenario preset created."
+      );
       router.refresh();
     } finally {
       setSavingScenario(false);
@@ -147,111 +168,187 @@ export function AdminConsoleClient({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Badge variant="destructive">System Admin Console</Badge>
-            <Badge variant="warning">Synthetic Dataset</Badge>
+    <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="destructive">{t.admin.badgeAdmin}</Badge>
+            <Badge variant="warning">{t.admin.badgeSynthetic}</Badge>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            Coalition Governance &amp; Lease Operations
-          </h1>
+          <div>
+            <div className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-primary">
+              {t.admin.eyebrow}
+            </div>
+            <h1 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">
+              {t.admin.title}
+            </h1>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <a
             href="/api/export/4w?format=csv"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-card px-3.5 text-sm font-medium hover:bg-muted"
+            onClick={() => markChecklistStep("exported_4w")}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted sm:w-auto"
           >
             <Download className="h-4 w-4" />
-            Export All 4W CSV
+            {t.dashboard.exportCsv}
           </a>
           <a
             href="/api/export/4w?format=json"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-card px-3.5 text-sm font-medium hover:bg-muted"
+            onClick={() => markChecklistStep("exported_4w")}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted sm:w-auto"
           >
             <Download className="h-4 w-4" />
-            Export All 4W JSON
+            {t.dashboard.exportJson}
           </a>
         </div>
       </div>
 
       {feedback && (
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+        <div
+          role="status"
+          className="rounded-lg border border-ok-border bg-ok-bg p-3 text-sm text-ok"
+        >
           {feedback}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+        <div
+          role="alert"
+          className="rounded-lg border border-crit-border bg-crit-bg p-3 text-sm text-crit"
+        >
           {error}
         </div>
       )}
 
-      {/* Metrics */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Gaps Tracked
+      {/* Metrics rail */}
+      <Card className="overflow-hidden">
+        <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
+          <div className="bg-card p-4 sm:p-5">
+            <div className="text-xs font-medium text-muted-foreground">
+              {t.admin.totalGaps}
             </div>
-            <div className="mt-1 text-3xl font-bold">{metrics.totalGaps}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Active Leases
+            <div className="mt-1.5 text-3xl font-bold tabular-nums tracking-tight">
+              {formatLocaleNumber(metrics.totalGaps, locale)}
             </div>
-            <div className="mt-1 text-3xl font-bold text-sky-600 dark:text-sky-400">
-              {metrics.activeLeases}
+          </div>
+          <div className="bg-card p-4 sm:p-5">
+            <div className="text-xs font-medium text-muted-foreground">
+              {t.admin.activeLeases}
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Expired / Stuck Leases
+            <div className="mt-1.5 text-3xl font-bold tabular-nums tracking-tight text-info">
+              {formatLocaleNumber(metrics.activeLeases, locale)}
             </div>
-            <div className="mt-1 text-3xl font-bold text-amber-600 dark:text-amber-400">
-              {metrics.expiredLeases}
+          </div>
+          <div className="bg-card p-4 sm:p-5">
+            <div className="text-xs font-medium text-muted-foreground">
+              {t.admin.stuckExpired}
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Verified Handoffs
+            <div className="mt-1.5 text-3xl font-bold tabular-nums tracking-tight text-warn">
+              {formatLocaleNumber(metrics.expiredLeases, locale)}
             </div>
-            <div className="mt-1 text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-              {metrics.verifiedGaps}
+          </div>
+          <div className="bg-card p-4 sm:p-5">
+            <div className="text-xs font-medium text-muted-foreground">
+              {t.admin.verified}
             </div>
-          </CardContent>
-        </Card>
-      </div>
+            <div className="mt-1.5 text-3xl font-bold tabular-nums tracking-tight text-ok">
+              {formatLocaleNumber(metrics.verifiedGaps, locale)}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Live Concurrency Race Verification */}
+      <RaceSimulator onCompleted={() => router.refresh()} />
 
       {/* Lease Manager */}
-      <Card>
-        <CardHeader>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-border">
           <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-            Active &amp; Stuck Lease Override
+            <ShieldCheck className="h-4 w-4 text-primary" strokeWidth={1.75} />
+            {t.admin.leaseMgrTitle}
           </CardTitle>
-          <CardDescription>
-            Inspect every claimed gap and force-release stalled leases via the
-            atomic <code className="font-mono text-xs">release_gap_lease</code>{" "}
-            RPC.
-          </CardDescription>
+          <CardDescription>{t.admin.leaseMgrDesc}</CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Mobile Lease Cards */}
+          <div className="divide-y divide-border md:hidden">
+            {leasedGaps.length === 0 ? (
+              <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+                {t.admin.noLeases}
+              </div>
+            ) : (
+              leasedGaps.map((g) => {
+                const expired = isLeaseExpired(g.lease_expires_at);
+                return (
+                  <div key={g.id} className="space-y-2.5 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/gaps/${g.id}`}
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          <span className="font-mono">{g.zone_code}</span>{" "}
+                          <span className="text-foreground">{g.zone_name}</span>
+                        </Link>
+                        <div className="mt-0.5 text-muted-foreground">
+                          {formatLocalizedCategory(g.category, locale)} (
+                          {formatLocaleNumber(g.quantity_needed, locale)})
+                        </div>
+                      </div>
+                      <GapStatusBadge status={g.status} />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                      <span className="truncate font-medium text-foreground">
+                        {localizeOrgName(g.claimed_by_org?.name, locale)}
+                      </span>
+                      <span className="font-mono">
+                        {expired ? (
+                          <Badge variant="warning">{t.dashboard.expired}</Badge>
+                        ) : (
+                          formatLocalizedLeaseCountdown(g.lease_expires_at, locale)
+                        )}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      disabled={releasingId === g.id}
+                      onClick={() => void handleForceRelease(g.id)}
+                    >
+                      <Unlock className="h-3.5 w-3.5" />
+                      {releasingId === g.id
+                        ? t.admin.releasingBtn
+                        : t.admin.releaseBtn}
+                    </Button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Lease Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-y border-border bg-muted/50 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <th className="px-4 py-3">Zone / Item</th>
-                  <th className="px-4 py-3">Holder Org</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Lease State</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                <tr className="border-b border-border bg-muted/50 text-[11px] font-semibold text-muted-foreground">
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colZoneItem}
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colHolderOrg}
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colStatus}
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colLease}
+                  </th>
+                  <th className="px-4 py-2.5 text-right font-semibold">
+                    {t.admin.colAction}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -259,38 +356,46 @@ export function AdminConsoleClient({
                   <tr>
                     <td
                       colSpan={5}
-                      className="px-4 py-6 text-center text-muted-foreground"
+                      className="px-4 py-10 text-center text-sm text-muted-foreground"
                     >
-                      No active or stuck leases at the moment.
+                      {t.admin.noLeases}
                     </td>
                   </tr>
                 ) : (
                   leasedGaps.map((g) => {
                     const expired = isLeaseExpired(g.lease_expires_at);
                     return (
-                      <tr key={g.id}>
+                      <tr
+                        key={g.id}
+                        className="transition-colors hover:bg-muted/40"
+                      >
                         <td className="px-4 py-3">
                           <Link
                             href={`/gaps/${g.id}`}
                             className="font-semibold text-primary hover:underline"
                           >
-                            {g.zone_code} — {g.zone_name}
+                            <span className="font-mono text-xs">{g.zone_code}</span>{" "}
+                            <span className="text-foreground">{g.zone_name}</span>
                           </Link>
-                          <div className="text-xs text-muted-foreground">
-                            {formatCategory(g.category)} ({g.quantity_needed})
+                          <div className="mt-0.5 text-xs text-muted-foreground">
+                            {formatLocalizedCategory(g.category, locale)} (
+                            {formatLocaleNumber(g.quantity_needed, locale)})
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs font-medium">
-                          {g.claimed_by_org?.name ?? "—"}
+                          {localizeOrgName(g.claimed_by_org?.name, locale)}
                         </td>
                         <td className="px-4 py-3">
                           <GapStatusBadge status={g.status} />
                         </td>
                         <td className="px-4 py-3 font-mono text-xs">
                           {expired ? (
-                            <Badge variant="warning">Expired</Badge>
+                            <Badge variant="warning">{t.dashboard.expired}</Badge>
                           ) : (
-                            formatLeaseCountdown(g.lease_expires_at)
+                            formatLocalizedLeaseCountdown(
+                              g.lease_expires_at,
+                              locale
+                            )
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -302,8 +407,8 @@ export function AdminConsoleClient({
                           >
                             <Unlock className="h-3.5 w-3.5" />
                             {releasingId === g.id
-                              ? "Releasing..."
-                              : "Release Lease"}
+                              ? t.admin.releasingBtn
+                              : t.admin.releaseBtn}
                           </Button>
                         </td>
                       </tr>
@@ -317,91 +422,118 @@ export function AdminConsoleClient({
       </Card>
 
       {/* Orgs & Scenarios side-by-side */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-border pb-4">
             <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-primary" />
-              Partner Organizations ({organizations.length})
+              <Building2 className="h-4 w-4 text-primary" strokeWidth={1.75} />
+              {t.admin.orgsTitle}
+              <span className="font-mono text-xs font-normal text-muted-foreground">
+                {formatLocaleNumber(organizations.length, locale)}
+              </span>
             </CardTitle>
-            <CardDescription>
-              Public offices, private corporate CSR partners, and civil society
-              groups participating in coalitions.
-            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-5">
             <ul className="divide-y divide-border rounded-lg border border-border">
               {organizations.map((org) => (
                 <li
                   key={org.id}
                   className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
                 >
-                  <span className="font-medium">{org.name}</span>
+                  <span className="truncate font-medium">
+                    {localizeOrgName(org.name, locale)}
+                  </span>
                   <SectorBadge sector={org.sector} />
                 </li>
               ))}
             </ul>
 
-            <form onSubmit={handleCreateOrg} className="space-y-2.5 border-t border-border pt-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Register Organization
+            <form
+              onSubmit={handleCreateOrg}
+              className="space-y-2.5 border-t border-border pt-4"
+            >
+              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                {t.admin.registerOrg}
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   required
-                  placeholder="Organization name (synthetic)"
+                  placeholder={t.admin.orgPlaceholder}
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
                 />
                 <Select
+                  aria-label="Organization sector"
                   className="sm:w-44"
                   value={orgSector}
                   onChange={(e) => setOrgSector(e.target.value as Sector)}
                 >
-                  <option value="public">Public Office</option>
-                  <option value="private">Private / CSR</option>
-                  <option value="civil_society">Civil Society / NGO</option>
+                  <option value="public">
+                    {formatLocalizedSector("public", locale)}
+                  </option>
+                  <option value="private">
+                    {formatLocalizedSector("private", locale)}
+                  </option>
+                  <option value="civil_society">
+                    {formatLocalizedSector("civil_society", locale)}
+                  </option>
                 </Select>
               </div>
-              <Button type="submit" size="sm" disabled={savingOrg}>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={savingOrg}
+                className="w-full sm:w-auto"
+              >
                 <Plus className="h-3.5 w-3.5" />
-                {savingOrg ? "Saving..." : "Add Organization"}
+                {savingOrg ? t.admin.saving : t.admin.addOrgBtn}
               </Button>
             </form>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-border pb-4">
             <CardTitle className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-primary" />
-              Scenario Presets ({scenarios.length})
+              <Layers className="h-4 w-4 text-primary" strokeWidth={1.75} />
+              {t.admin.scenariosTitle}
+              <span className="font-mono text-xs font-normal text-muted-foreground">
+                {formatLocaleNumber(scenarios.length, locale)}
+              </span>
             </CardTitle>
-            <CardDescription>
-              Any new scenario immediately inherits the full Zone Coverage Matrix,
-              atomic lease engine, and 4W exporter.
-            </CardDescription>
+            <CardDescription>{t.admin.scenariosDesc}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-5">
             <ul className="divide-y divide-border rounded-lg border border-border">
-              {scenarios.map((sc) => (
-                <li key={sc.id} className="px-3.5 py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{sc.title}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {sc.slug}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {sc.description}
-                  </p>
-                </li>
-              ))}
+              {scenarios.map((sc) => {
+                const localizedSc = localizeScenario(sc, locale);
+                return (
+                  <li key={sc.id} className="px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-sm font-semibold">
+                        {localizedSc.title}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                        {sc.slug}
+                      </span>
+                    </div>
+                    <p
+                      className="mt-0.5 truncate text-xs text-muted-foreground"
+                      title={localizedSc.description}
+                    >
+                      {localizedSc.description}
+                    </p>
+                  </li>
+                );
+              })}
             </ul>
 
-            <form onSubmit={handleCreateScenario} className="space-y-2.5 border-t border-border pt-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Add Scenario Preset
+            <form
+              onSubmit={handleCreateScenario}
+              className="space-y-2.5 border-t border-border pt-4"
+            >
+              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                {t.admin.addScenario}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <Input
@@ -412,20 +544,31 @@ export function AdminConsoleClient({
                 />
                 <Input
                   required
-                  placeholder="Scenario Title"
+                  placeholder={locale === "bn" ? "দৃশ্যপটের শিরোনাম" : "Scenario Title"}
                   value={scTitle}
                   onChange={(e) => setScTitle(e.target.value)}
                 />
               </div>
               <Input
                 required
-                placeholder="Short scenario description (min 10 chars)"
+                placeholder={
+                  locale === "bn"
+                    ? "সংক্ষিপ্ত বিবরণ (কমপক্ষে ১০ অক্ষর)"
+                    : "Short description (min 10 chars)"
+                }
                 value={scDesc}
                 onChange={(e) => setScDesc(e.target.value)}
               />
-              <Button type="submit" size="sm" disabled={savingScenario}>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={savingScenario}
+                className="w-full sm:w-auto"
+              >
                 <Plus className="h-3.5 w-3.5" />
-                {savingScenario ? "Creating..." : "Create Scenario"}
+                {savingScenario
+                  ? t.admin.creating
+                  : t.admin.createScenarioBtn}
               </Button>
             </form>
           </CardContent>
@@ -433,41 +576,95 @@ export function AdminConsoleClient({
       </div>
 
       {/* System Audit Logs */}
-      <Card>
-        <CardHeader>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-border">
           <CardTitle className="flex items-center gap-2">
-            <History className="h-4 w-4 text-primary" />
-            Latest System Audit Events ({recentLogs.length})
+            <History className="h-4 w-4 text-primary" strokeWidth={1.75} />
+            {t.admin.auditTitle}
+            <span className="font-mono text-xs font-normal text-muted-foreground">
+              {formatLocaleNumber(recentLogs.length, locale)}
+            </span>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {recentLogs.length > 0 && (
+            <div className="border-b border-border p-3.5 sm:p-4">
+              <AuditIntegritySeal
+                scopeId="coalitionhub-system-audit"
+                logs={recentLogs}
+                compact
+              />
+            </div>
+          )}
+          {/* Mobile Audit Event Cards */}
+          <div className="divide-y divide-border md:hidden">
+            {recentLogs.map((log) => (
+              <div key={log.id} className="space-y-1.5 p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="font-mono font-semibold text-foreground">
+                    {formatLocalizedEventType(log.event_type, locale)}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {formatLocalizedTimestamp(log.created_at, locale)}
+                  </span>
+                </div>
+                <div className="text-muted-foreground">
+                  {log.actor?.full_name ?? "System"} ·{" "}
+                  {localizeOrgName(log.actor_org?.name, locale)}
+                </div>
+                {log.metadata && Object.keys(log.metadata).length > 0 && (
+                  <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-sm border border-border bg-muted/40 px-2 py-1 font-mono text-[10px] text-muted-foreground">
+                    {JSON.stringify(log.metadata)}
+                  </pre>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Audit Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[700px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-y border-border bg-muted/50 font-semibold uppercase tracking-wider text-muted-foreground">
-                  <th className="px-4 py-2.5">Timestamp</th>
-                  <th className="px-4 py-2.5">Event</th>
-                  <th className="px-4 py-2.5">Actor</th>
-                  <th className="px-4 py-2.5">Organization</th>
-                  <th className="px-4 py-2.5">Metadata</th>
+                <tr className="border-b border-border bg-muted/50 text-[11px] font-semibold text-muted-foreground">
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colTimestamp}
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colEvent}
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colActor}
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colOrg}
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">
+                    {t.admin.colMetadata}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {recentLogs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="px-4 py-2.5 font-mono text-muted-foreground">
-                      {formatTimestamp(log.created_at)}
+                  <tr
+                    key={log.id}
+                    className="transition-colors hover:bg-muted/35"
+                  >
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-muted-foreground">
+                      {formatLocalizedTimestamp(log.created_at, locale)}
                     </td>
-                    <td className="px-4 py-2.5 font-mono font-semibold text-foreground">
-                      {log.event_type}
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono font-semibold text-foreground">
+                      {formatLocalizedEventType(log.event_type, locale)}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="whitespace-nowrap px-4 py-2.5">
                       {log.actor?.full_name ?? "System"}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">
-                      {log.actor_org?.name ?? "—"}
+                    <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
+                      {localizeOrgName(log.actor_org?.name, locale)}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
+                    <td
+                      className="max-w-md truncate px-4 py-2.5 font-mono text-[11px] text-muted-foreground"
+                      title={JSON.stringify(log.metadata)}
+                    >
                       {JSON.stringify(log.metadata)}
                     </td>
                   </tr>

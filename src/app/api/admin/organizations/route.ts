@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { ORGANIZATION_COLUMNS } from "@/lib/supabase/queries";
 import { getAuthenticatedContext, hasRole } from "@/lib/supabase/server";
 
 const createOrgSchema = z.object({
@@ -34,13 +35,19 @@ export async function POST(request: Request) {
   const { data, error } = await auth.supabase
     .from("organizations")
     .insert(parsed.data)
-    .select("*")
+    .select(ORGANIZATION_COLUMNS)
     .single();
 
   if (error) {
+    console.error("[api/admin/organizations] insert error:", error.message);
     const status = error.code === "23505" ? 409 : 400;
     return NextResponse.json(
-      { error: error.code === "23505" ? "Organization already exists" : error.message },
+      {
+        error:
+          error.code === "23505"
+            ? "Organization already exists"
+            : "Could not create organization.",
+      },
       { status }
     );
   }

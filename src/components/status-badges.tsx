@@ -1,9 +1,26 @@
-import { Badge } from "@/components/ui/badge";
-import { GAP_STATUS_LABELS } from "@/lib/domain/state-machine";
-import type { GapPriority, GapStatus, Sector, UserRole } from "@/lib/domain/types";
-import { formatSector } from "@/lib/utils";
+"use client";
 
-export function GapStatusBadge({ status }: { status: GapStatus }) {
+import { useLocale } from "@/components/locale-provider";
+import { Badge } from "@/components/ui/badge";
+import type { GapPriority, GapStatus, Sector, UserRole } from "@/lib/domain/types";
+import {
+  formatLocalizedPriority,
+  formatLocalizedRole,
+  formatLocalizedSector,
+  formatLocalizedStatus,
+} from "@/lib/i18n/formatters";
+import type { Locale } from "@/lib/i18n/types";
+
+export function GapStatusBadge({
+  status,
+  locale: localeOverride,
+}: {
+  status: GapStatus;
+  locale?: Locale;
+}) {
+  const { locale: ctxLocale } = useLocale();
+  const locale = localeOverride ?? ctxLocale;
+
   const variantMap: Record<
     GapStatus,
     "warning" | "info" | "indigo" | "violet" | "success"
@@ -15,10 +32,27 @@ export function GapStatusBadge({ status }: { status: GapStatus }) {
     verified: "success",
   };
 
-  return <Badge variant={variantMap[status]}>{GAP_STATUS_LABELS[status]}</Badge>;
+  return (
+    <Badge variant={variantMap[status]}>
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+      />
+      {formatLocalizedStatus(status, locale)}
+    </Badge>
+  );
 }
 
-export function PriorityBadge({ priority }: { priority: GapPriority }) {
+export function PriorityBadge({
+  priority,
+  locale: localeOverride,
+}: {
+  priority: GapPriority;
+  locale?: Locale;
+}) {
+  const { locale: ctxLocale } = useLocale();
+  const locale = localeOverride ?? ctxLocale;
+
   const variantMap: Record<GapPriority, "destructive" | "warning" | "secondary"> = {
     critical: "destructive",
     high: "warning",
@@ -26,31 +60,59 @@ export function PriorityBadge({ priority }: { priority: GapPriority }) {
   };
 
   return (
-    <Badge variant={variantMap[priority]} className="uppercase tracking-wider text-[10px]">
-      {priority}
+    <Badge variant={variantMap[priority]}>
+      {formatLocalizedPriority(priority, locale)}
     </Badge>
   );
 }
 
-export function SectorBadge({ sector }: { sector: Sector }) {
+export function SectorBadge({
+  sector,
+  locale: localeOverride,
+}: {
+  sector: Sector;
+  locale?: Locale;
+}) {
+  const { locale: ctxLocale } = useLocale();
+  const locale = localeOverride ?? ctxLocale;
+
   const variantMap: Record<Sector, "indigo" | "info" | "success"> = {
     public: "indigo",
     private: "info",
     civil_society: "success",
   };
-  return <Badge variant={variantMap[sector]}>{formatSector(sector)}</Badge>;
+  return (
+    <Badge variant={variantMap[sector]}>
+      {formatLocalizedSector(sector, locale)}
+    </Badge>
+  );
 }
 
-export function RoleBadge({ role }: { role: UserRole }) {
-  const labelMap: Record<UserRole, string> = {
-    admin: "System Admin",
-    coordinator: "Field Coordinator",
-    partner: "Partner Org",
-  };
+export function RoleBadge({
+  role,
+  onInk = false,
+  locale: localeOverride,
+}: {
+  role: UserRole;
+  onInk?: boolean;
+  locale?: Locale;
+}) {
+  const { locale: ctxLocale } = useLocale();
+  const locale = localeOverride ?? ctxLocale;
+  const label = formatLocalizedRole(role, locale);
+
+  if (onInk) {
+    return (
+      <span className="rounded-sm border border-ink-border bg-ink-raised px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink-muted">
+        {label}
+      </span>
+    );
+  }
+
   const variantMap: Record<UserRole, "destructive" | "indigo" | "info"> = {
     admin: "destructive",
     coordinator: "indigo",
     partner: "info",
   };
-  return <Badge variant={variantMap[role]}>{labelMap[role]}</Badge>;
+  return <Badge variant={variantMap[role]}>{label}</Badge>;
 }

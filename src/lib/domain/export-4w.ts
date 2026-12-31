@@ -129,12 +129,12 @@ export function buildFourWJson(
 ) {
   return {
     schema: "coalitionhub-4w-v1",
-    sdg_alignment: "UN SDG 17 — Target 17.17",
+    sdg_alignment: "UN SDG 17: Target 17.17",
     exported_at: meta.exportedAt,
     scenario: meta.scenarioSlug ?? "all",
     data_notice:
       meta.syntheticNotice ??
-      "100% synthetic demonstration data — zero real personal information.",
+      "100% synthetic demonstration data; zero real personal information.",
     row_count: rows.length,
     rows,
   };

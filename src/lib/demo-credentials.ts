@@ -23,8 +23,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     sector: "public",
     email: "admin@coalitionhub.demo",
     password: "Spark2026!Admin",
-    permissionsSummary:
-      "Full access: manage scenarios & organizations, release stuck leases, view all audit logs, export 4W reports.",
+    permissionsSummary: "Scenarios · orgs · lease override · 4W export",
   },
   {
     label: "Field Coordinator",
@@ -33,8 +32,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     sector: "public",
     email: "coordinator@coalitionhub.demo",
     password: "Spark2026!Coord",
-    permissionsSummary:
-      "Create & verify regional gaps, issue/confirm handoff verification codes, view coverage matrix, export 4W reports.",
+    permissionsSummary: "Log gaps · issue & verify codes · 4W export",
   },
   {
     label: "NGO Partner (Supplies)",
@@ -43,8 +41,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     sector: "civil_society",
     email: "ngo@coalitionhub.demo",
     password: "Spark2026!Partner",
-    permissionsSummary:
-      "Browse open gaps, atomically claim leases, pledge split coalition legs, submit handoff verification codes.",
+    permissionsSummary: "Claim leases · pledge supplies · verify codes",
   },
   {
     label: "Corporate CSR Partner (Transport)",
@@ -53,7 +50,6 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     sector: "private",
     email: "corporate@coalitionhub.demo",
     password: "Spark2026!Corp",
-    permissionsSummary:
-      "Second independent partner org for testing 409 claim-lease conflicts and multi-sector split coalitions.",
+    permissionsSummary: "Claim leases · pledge transport · test 409s",
   },
 ] as const;
