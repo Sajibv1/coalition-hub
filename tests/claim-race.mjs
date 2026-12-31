@@ -13,7 +13,7 @@
  *
  * Usage:
  *   node --env-file=.env.local tests/claim-race.mjs
- *   TEST_BASE_URL=https://your-app.vercel.app node --env-file=.env.local tests/claim-race.mjs
+ *   TEST_BASE_URL=https://coalition-hub.vercel.app node --env-file=.env.local tests/claim-race.mjs
  */
 
 import assert from "node:assert/strict";

@@ -13,7 +13,7 @@
  *
  * Usage:
  *   npm run test:security
- *   TEST_BASE_URL=https://your-app.vercel.app npm run test:security
+ *   TEST_BASE_URL=https://coalition-hub.vercel.app npm run test:security
  */
 
 import assert from "node:assert/strict";
