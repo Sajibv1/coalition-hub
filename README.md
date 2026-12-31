@@ -10,7 +10,7 @@
 | :--- | :--- |
 | **Live Deployment** | **https://coalition-hub.vercel.app/** |
 | **Public GitHub Repository** | **https://github.com/Sajibv1/coalition-hub** |
-| **Public Demo Video (≤ 3:00)** | **[PENDING — add public YouTube/Drive URL before portal submission]** |
+| **Public Demo Video (≤ 3:00)** | **https://youtu.be/P3HQnHjWSTE** |
 | **Judge Documentation** | **https://coalition-hub.vercel.app/docs** |
 | **Health Check** | **https://coalition-hub.vercel.app/api/health** |
 

@@ -31,7 +31,7 @@ import { getServerLocale } from "@/lib/i18n/server";
 const LIVE_URL = "https://coalition-hub.vercel.app/";
 const REPO_URL = "https://github.com/Sajibv1/coalition-hub";
 /** Replace with the public YouTube/Drive URL once the ≤3:00 demo video is uploaded. */
-const DEMO_VIDEO_URL = "";
+const DEMO_VIDEO_URL = "https://youtu.be/P3HQnHjWSTE";
 
 export const metadata = {
   title: "Documentation & Disclosures | CoalitionHub (/docs)",
