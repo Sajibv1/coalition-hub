@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { verifySameOriginMutation } from "@/lib/security/csrf";
 
 const PUBLIC_PATHS = new Set(["/", "/login", "/docs", "/api/health"]);
 
@@ -17,7 +18,17 @@ function isPublicRoute(pathname: string): boolean {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (isPublicRoute(pathname)) {
+  if (pathname.startsWith("/api/")) {
+    const csrf = verifySameOriginMutation(request);
+    if (!csrf.ok) {
+      return NextResponse.json(
+        { error: csrf.reason ?? "Cross-origin request forbidden." },
+        { status: 403 }
+      );
+    }
+  }
+
+  if (pathname === "/api/health") {
     return NextResponse.next({ request });
   }
 
@@ -25,7 +36,9 @@ export async function proxy(request: NextRequest) {
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
-    // Allow API routes to return clean JSON 503 rather than crashing proxy
+    if (isPublicRoute(pathname)) {
+      return NextResponse.next({ request });
+    }
     if (pathname.startsWith("/api/")) {
       return NextResponse.next({ request });
     }
@@ -53,8 +66,13 @@ export async function proxy(request: NextRequest) {
     },
   });
 
+  // Refresh session cookies on every route (including public routes like / and /docs)
   const { data: claimsData } = await supabase.auth.getClaims();
   const isAuthenticated = Boolean(claimsData?.claims?.sub);
+
+  if (isPublicRoute(pathname)) {
+    return response;
+  }
 
   // API routes verify claims inside each handler and return structured 401/403 JSON
   if (pathname.startsWith("/api/")) {

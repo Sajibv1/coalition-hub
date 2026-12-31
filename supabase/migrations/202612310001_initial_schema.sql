@@ -22,7 +22,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
--- 3. Scenarios (scenario-agnostic presets — 100% synthetic by default)
+-- 3. Scenarios (scenario-agnostic presets, 100% synthetic by default)
 create table if not exists public.scenarios (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,
@@ -131,6 +131,7 @@ begin
 end;
 $$;
 
+drop trigger if exists trg_gaps_updated_at on public.gaps;
 create trigger trg_gaps_updated_at
   before update on public.gaps
   for each row
@@ -166,11 +167,13 @@ alter table public.coalition_pledges enable row level security;
 alter table public.handoff_logs enable row level security;
 
 -- RLS Policies: organizations
+drop policy if exists "Authenticated users can read organizations" on public.organizations;
 create policy "Authenticated users can read organizations"
   on public.organizations for select
   to authenticated
   using (true);
 
+drop policy if exists "Admins can manage organizations" on public.organizations;
 create policy "Admins can manage organizations"
   on public.organizations for all
   to authenticated
@@ -178,11 +181,13 @@ create policy "Admins can manage organizations"
   with check (public.current_user_role() = 'admin');
 
 -- RLS Policies: profiles
+drop policy if exists "Authenticated users can read profiles" on public.profiles;
 create policy "Authenticated users can read profiles"
   on public.profiles for select
   to authenticated
   using (true);
 
+drop policy if exists "Admins can manage profiles" on public.profiles;
 create policy "Admins can manage profiles"
   on public.profiles for all
   to authenticated
@@ -190,11 +195,13 @@ create policy "Admins can manage profiles"
   with check (public.current_user_role() = 'admin');
 
 -- RLS Policies: scenarios
+drop policy if exists "Authenticated users can read scenarios" on public.scenarios;
 create policy "Authenticated users can read scenarios"
   on public.scenarios for select
   to authenticated
   using (true);
 
+drop policy if exists "Admins can manage scenarios" on public.scenarios;
 create policy "Admins can manage scenarios"
   on public.scenarios for all
   to authenticated
@@ -202,16 +209,19 @@ create policy "Admins can manage scenarios"
   with check (public.current_user_role() = 'admin');
 
 -- RLS Policies: gaps
+drop policy if exists "Authenticated users can read gaps" on public.gaps;
 create policy "Authenticated users can read gaps"
   on public.gaps for select
   to authenticated
   using (true);
 
+drop policy if exists "Coordinators and admins can create gaps" on public.gaps;
 create policy "Coordinators and admins can create gaps"
   on public.gaps for insert
   to authenticated
   with check (public.current_user_role() in ('admin', 'coordinator'));
 
+drop policy if exists "Authorized roles can update gaps" on public.gaps;
 create policy "Authorized roles can update gaps"
   on public.gaps for update
   to authenticated
@@ -230,18 +240,21 @@ create policy "Authorized roles can update gaps"
     public.current_user_role() in ('admin', 'coordinator', 'partner')
   );
 
+drop policy if exists "Admins can delete gaps" on public.gaps;
 create policy "Admins can delete gaps"
   on public.gaps for delete
   to authenticated
   using (public.current_user_role() = 'admin');
 
 -- RLS Policies: coalition_pledges
+drop policy if exists "Authenticated users can read pledges" on public.coalition_pledges;
 create policy "Authenticated users can read pledges"
   on public.coalition_pledges for select
   to authenticated
   using (true);
 
-create policy "Partners, coordinators, and admins can create pledges for their org"
+drop policy if exists "Partners, coordinators, and admins can create pledges" on public.coalition_pledges;
+create policy "Partners, coordinators, and admins can create pledges"
   on public.coalition_pledges for insert
   to authenticated
   with check (
@@ -252,6 +265,7 @@ create policy "Partners, coordinators, and admins can create pledges for their o
     )
   );
 
+drop policy if exists "Admins and pledge org members can update pledges" on public.coalition_pledges;
 create policy "Admins and pledge org members can update pledges"
   on public.coalition_pledges for update
   to authenticated
@@ -265,11 +279,13 @@ create policy "Admins and pledge org members can update pledges"
   );
 
 -- RLS Policies: handoff_logs (append-only: SELECT and INSERT only, never UPDATE/DELETE)
+drop policy if exists "Authenticated users can read handoff logs" on public.handoff_logs;
 create policy "Authenticated users can read handoff logs"
   on public.handoff_logs for select
   to authenticated
   using (true);
 
+drop policy if exists "Authenticated users can append handoff logs" on public.handoff_logs;
 create policy "Authenticated users can append handoff logs"
   on public.handoff_logs for insert
   to authenticated

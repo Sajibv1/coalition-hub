@@ -94,14 +94,14 @@ const DEMO_USERS = [
 const SCENARIOS = [
   {
     slug: "monsoon-response-synthetic",
-    title: "Monsoon Response — Synthetic District",
+    title: "Monsoon Response (Synthetic District)",
     description:
       "Primary demonstration scenario coordinating public offices, corporate logistics fleets, and NGO relief units across 4 synthetic monsoon-affected upazilas.",
     is_synthetic: true,
   },
   {
     slug: "winter-blanket-northern",
-    title: "Winter Blanket Drive — Northern Belt",
+    title: "Winter Blanket Drive (Northern Belt)",
     description:
       "Secondary scenario demonstrating cross-sector coordination for thermal blankets, transport trucks, and local distribution hubs during cold-wave weeks.",
     is_synthetic: true,
@@ -235,7 +235,7 @@ async function seedSyntheticGaps(scenarioMap, orgMap, userMap) {
   const demoHandoffCode = "CH-7492";
 
   const gapDefinitions = [
-    // --- SCENARIO 1: Monsoon Response — Synthetic District (Primary Demo) ---
+    // --- SCENARIO 1: Monsoon Response (Synthetic District, Primary Demo) ---
     {
       scenario_id: monsoon,
       zone_code: "UPZ-01-W03",
@@ -306,7 +306,7 @@ async function seedSyntheticGaps(scenarioMap, orgMap, userMap) {
       quantity_needed: 120,
       priority: "high",
       status: "partially_committed",
-      // Expired lease example — automatically re-claimable!
+      // Expired lease example, automatically re-claimable!
       claimed_by_org_id: corpOrg.id,
       lease_expires_at: hoursFromNow(-2),
       created_by: coord.id,
@@ -368,15 +368,16 @@ async function seedSyntheticGaps(scenarioMap, orgMap, userMap) {
       status: "in_transit",
       claimed_by_org_id: corpOrg.id,
       lease_expires_at: hoursFromNow(8),
-      handoff_code_hash: sha256(demoHandoffCode),
-      handoff_expires_at: hoursFromNow(12),
+      // Synthetic demo code: hash goes to private gap_handoff_secrets (see loop below)
+      handoff_secret_hash: sha256(demoHandoffCode),
+      handoff_expires_at: hoursFromNow(24 * 30),
       created_by: coord.id,
       pledges: [
         {
           org_id: corpOrg.id,
           user_id: corpUser.id,
           leg_type: "funding_transport",
-          note: "Dispatch truck #04 en route (demo code: CH-7492)",
+          note: "Dispatch truck #04 en route",
           status: "dispatched",
         },
         {
@@ -397,7 +398,7 @@ async function seedSyntheticGaps(scenarioMap, orgMap, userMap) {
       logs: [
         { event_type: "gap_created", actor: coord, metadata: { source: "field_verification" } },
         { event_type: "lease_claimed", actor: corpUser, metadata: { lease_hours: 6 } },
-        { event_type: "handoff_code_issued", actor: coord, metadata: { expires_in_hours: 12, demo_hint: "CH-7492" } },
+        { event_type: "handoff_code_issued", actor: coord, metadata: { expires_in_hours: 720, synthetic_demo: true } },
       ],
     },
     {
@@ -442,7 +443,7 @@ async function seedSyntheticGaps(scenarioMap, orgMap, userMap) {
       ],
     },
 
-    // --- SCENARIO 2: Winter Blanket Drive — Northern Belt ---
+    // --- SCENARIO 2: Winter Blanket Drive (Northern Belt) ---
     {
       scenario_id: winter,
       zone_code: "NB-01-S02",
@@ -597,13 +598,24 @@ async function seedSyntheticGaps(scenarioMap, orgMap, userMap) {
   ];
 
   for (const def of gapDefinitions) {
-    const { pledges, logs, ...gapRow } = def;
+    const { pledges, logs, handoff_secret_hash: handoffSecretHash, ...gapRow } = def;
     const { data: insertedGap, error: gapErr } = await supabase
       .from("gaps")
       .insert(gapRow)
       .select("id")
       .single();
     if (gapErr) throw new Error(`Failed inserting gap ${def.zone_code}: ${gapErr.message}`);
+
+    if (handoffSecretHash) {
+      // Service-role-only RPC writes into app_private.gap_handoff_secrets
+      const { error: secretErr } = await supabase.rpc("seed_gap_handoff_secret", {
+        p_gap_id: insertedGap.id,
+        p_code_hash: handoffSecretHash,
+        p_expires_at: def.handoff_expires_at,
+        p_issued_by: coord.id,
+      });
+      if (secretErr) throw new Error(`Failed storing handoff secret for ${def.zone_code}: ${secretErr.message}`);
+    }
 
     if (pledges.length > 0) {
       const { error: pledgeErr } = await supabase.from("coalition_pledges").insert(
@@ -612,9 +624,22 @@ async function seedSyntheticGaps(scenarioMap, orgMap, userMap) {
       if (pledgeErr) throw new Error(`Failed inserting pledges for ${def.zone_code}: ${pledgeErr.message}`);
     }
 
-    if (logs.length > 0) {
+    // Skip manual `gap_created` rows when PostgreSQL trigger `trg_gaps_log_created` already recorded one
+    const { data: existingCreatedLogs } = await supabase
+      .from("handoff_logs")
+      .select("id")
+      .eq("gap_id", insertedGap.id)
+      .eq("event_type", "gap_created")
+      .limit(1);
+
+    const hasTriggerCreatedLog = (existingCreatedLogs ?? []).length > 0;
+    const logsToInsert = hasTriggerCreatedLog
+      ? logs.filter((l) => l.event_type !== "gap_created")
+      : logs;
+
+    if (logsToInsert.length > 0) {
       const { error: logErr } = await supabase.from("handoff_logs").insert(
-        logs.map((l) => ({
+        logsToInsert.map((l) => ({
           gap_id: insertedGap.id,
           actor_id: l.actor.id,
           actor_org_id: l.actor.org_id,

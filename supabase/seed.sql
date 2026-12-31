@@ -1,7 +1,8 @@
--- CoalitionHub 100% Synthetic Seed Data (UN SDG 17 — Target 17.17)
+-- CoalitionHub 100% Synthetic Seed Data (UN SDG 17, Target 17.17)
 -- Seeds 4 organizations, 4 pre-created RBAC demo accounts, 3 scenario presets,
 -- 13 synthetic regional gaps, multi-sector coalition pledges, and append-only handoff logs.
 -- Zero real personal data.
+-- Run AFTER all three migrations in supabase/migrations/.
 
 do $$
 declare
@@ -176,13 +177,13 @@ begin
   values
     (
       'monsoon-response-synthetic',
-      'Monsoon Response — Synthetic District',
+      'Monsoon Response (Synthetic District)',
       'Primary demonstration scenario coordinating public offices, corporate logistics fleets, and NGO relief units across 4 synthetic monsoon-affected upazilas.',
       true
     ),
     (
       'winter-blanket-northern',
-      'Winter Blanket Drive — Northern Belt',
+      'Winter Blanket Drive (Northern Belt)',
       'Secondary scenario demonstrating cross-sector coordination for thermal blankets, transport trucks, and local distribution hubs during cold-wave weeks.',
       true
     ),
@@ -204,7 +205,7 @@ begin
     return;
   end if;
 
-  -- SCENARIO 1: Monsoon Response — Synthetic District (7 gaps)
+  -- SCENARIO 1: Monsoon Response (Synthetic District, 7 gaps)
   insert into public.gaps (scenario_id, zone_code, zone_name, category, quantity_needed, priority, status, created_by)
   values (v_sc_monsoon, 'UPZ-01-W03', 'Riverbend Ward 03 (Synthetic)', 'water_kits', 250, 'critical', 'open', v_uid_coord)
   returning id into v_gap_id;
@@ -270,24 +271,30 @@ begin
     (v_gap_id, v_uid_ngo, v_org_ngo, 'pledge_added', '{"leg_type":"supplies"}'::jsonb),
     (v_gap_id, v_uid_coord, v_org_sec, 'pledge_added', '{"leg_type":"last_mile_delivery"}'::jsonb);
 
-  -- In-transit gap with demo handoff code CH-7492
+  -- In-transit gap with the documented synthetic demo handoff code.
+  -- Only its SHA-256 hash is stored, in the private gap_handoff_secrets table
+  -- (no client grants). Valid for 30 days so judges can test after the round.
   insert into public.gaps (
     scenario_id, zone_code, zone_name, category, quantity_needed, priority, status,
-    claimed_by_org_id, lease_expires_at, handoff_code_hash, handoff_expires_at, created_by
+    claimed_by_org_id, lease_expires_at, handoff_expires_at, created_by
   )
   values (
     v_sc_monsoon, 'UPZ-03-W06', 'Bridge Point Relief Hub (Synthetic)', 'dry_ration_packs', 300, 'high', 'in_transit',
-    v_org_corp, now() + interval '8 hours', v_demo_code_hash, now() + interval '24 hours', v_uid_coord
+    v_org_corp, now() + interval '8 hours', now() + interval '30 days', v_uid_coord
   )
   returning id into v_gap_id;
+  insert into app_private.gap_handoff_secrets (gap_id, code_hash, expires_at, issued_by)
+  values (v_gap_id, v_demo_code_hash, now() + interval '30 days', v_uid_coord)
+  on conflict (gap_id) do update
+    set code_hash = excluded.code_hash, expires_at = excluded.expires_at, failed_attempts = 0;
   insert into public.coalition_pledges (gap_id, org_id, user_id, leg_type, note, status) values
-    (v_gap_id, v_org_corp, v_uid_corp, 'funding_transport', 'Dispatch truck #04 en route (demo code: CH-7492)', 'dispatched'),
+    (v_gap_id, v_org_corp, v_uid_corp, 'funding_transport', 'Dispatch truck #04 en route', 'dispatched'),
     (v_gap_id, v_org_ngo, v_uid_ngo, 'supplies', '300 dry ration sacks loaded at central depot', 'dispatched'),
     (v_gap_id, v_org_vol, v_uid_admin, 'last_mile_delivery', '12 local volunteers awaiting arrival at Bridge Point', 'pledged');
   insert into public.handoff_logs (gap_id, actor_id, actor_org_id, event_type, metadata) values
     (v_gap_id, v_uid_coord, v_org_sec, 'gap_created', '{"source":"field_verification"}'::jsonb),
     (v_gap_id, v_uid_corp, v_org_corp, 'lease_claimed', '{"lease_hours":6}'::jsonb),
-    (v_gap_id, v_uid_coord, v_org_sec, 'handoff_code_issued', '{"expires_in_hours":24,"demo_hint":"CH-7492"}'::jsonb);
+    (v_gap_id, v_uid_coord, v_org_sec, 'handoff_code_issued', '{"expires_in_hours":720,"synthetic_demo":true}'::jsonb);
 
   -- Verified gap
   insert into public.gaps (
@@ -309,7 +316,7 @@ begin
     (v_gap_id, v_uid_coord, v_org_sec, 'handoff_code_issued', '{"expires_in_hours":6}'::jsonb),
     (v_gap_id, v_uid_coord, v_org_sec, 'handoff_verified', '{"custodian_chain":"Warehouse -> Transporter -> Local Coordinator"}'::jsonb);
 
-  -- SCENARIO 2: Winter Blanket Drive — Northern Belt (3 gaps)
+  -- SCENARIO 2: Winter Blanket Drive (Northern Belt, 3 gaps)
   insert into public.gaps (scenario_id, zone_code, zone_name, category, quantity_needed, priority, status, created_by)
   values (v_sc_winter, 'NB-01-S02', 'Northern Rail Station Ward (Synthetic)', 'blankets', 500, 'critical', 'open', v_uid_coord)
   returning id into v_gap_id;
