@@ -369,7 +369,7 @@ export default async function DocsPage() {
                   </li>
                   <li>
                     <strong className="text-foreground">Corporate CSR &amp; logistics partners:</strong> fund
-                    and transport legs (`funding_transport`) and complete verifiable handoffs.
+                    and transport legs (funding_transport) and complete verifiable handoffs.
                   </li>
                 </ul>
               </div>
@@ -427,7 +427,7 @@ export default async function DocsPage() {
                 <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs sm:text-sm">
                   <li>
                     <strong className="text-foreground">Verified now:</strong> concurrent claims by two
-                    organizations on the same gap produce exactly one `200` and one `409` with a next-gap
+                    organizations on the same gap produce exactly one 200 and one 409 with a next-gap
                     suggestion (live test); unique DB constraints block duplicate legs; expired leases
                     re-open automatically; SHA-256 handoff hashes live in a client-invisible private schema
                     with 5-attempt lockout; the SQL-recomputed audit chain verified 4/4 links live; one-click

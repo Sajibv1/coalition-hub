@@ -404,7 +404,7 @@ const en = {
   docs: {
     title: "CoalitionHub Documentation & Disclosures",
     subtitle:
-      "Complete evaluator guide covering product architecture, pre-created RBAC credentials, explicitly labeled simulations, third-party & generative AI disclosures, repeatable testing, and known limitations.",
+      "Evaluator guide with live/repo links, product architecture, pre-created RBAC credentials, problem evidence & adoption model, explicitly labeled simulations, third-party & generative AI disclosures, repeatable live verification, and known limitations.",
     s1Title: "1. Project Overview & UN SDG 17 Alignment",
     s2Title: "2. Pre-Created RBAC Demo Credentials",
     s3Title: "3. Explicit Labeling of Synthetic Data & Simulations",
@@ -824,7 +824,7 @@ const bn: Messages = {
   docs: {
     title: "কোয়ালিশনহাব ডকুমেন্টেশন ও স্বচ্ছতা বিবরণী",
     subtitle:
-      "বিচারক ও মূল্যায়নকারীদের জন্য পূর্ণাঙ্গ নির্দেশিকা: স্থাপত্য, প্রাক-তৈরি ডেমো অ্যাকাউন্ট, কৃত্রিম ডেটার ঘোষণা, তৃতীয় পক্ষ ও এআই ব্যবহারের বিবরণ এবং সীমাবদ্ধতা।",
+      "বিচারক ও মূল্যায়নকারীদের জন্য নির্দেশিকা: লাইভ ও রিপোজিটরি লিংক, স্থাপত্য, প্রাক-তৈরি ডেমো অ্যাকাউন্ট, সমস্যার প্রমাণ ও গ্রহণযোগ্যতা মডেল, কৃত্রিম ডেটার ঘোষণা, তৃতীয় পক্ষ ও এআই ব্যবহারের বিবরণ, পুনরাবৃত্তিযোগ্য লাইভ যাচাই এবং সীমাবদ্ধতা।",
     s1Title: "১. প্রকল্প পরিচিতি ও জাতিসংঘ এসডিজি ১৭.১৭ সামঞ্জস্য",
     s2Title: "২. প্রাক-তৈরি ভূমিকাভিত্তিক ডেমো অ্যাকাউন্ট",
     s3Title: "৩. কৃত্রিম ডেটা ও সিমুলেশনের স্পষ্ট ঘোষণা",
